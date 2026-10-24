@@ -23,30 +23,17 @@ class Checkmark {
     class Failure(s: String, e: Throwable? = null) :
         AssertionError(e?.message?.let { m -> m + "\n" + s } ?: s, e) {
         override fun getStackTrace(): Array<StackTraceElement> {
-            val causeHere = cause
-            return if (causeHere != null) {
-                causeHere.stackTrace
-            } else {
-                super.getStackTrace()
-            }
+            return cause?.stackTrace ?: super.stackTrace
         }
 
-        // IntelliJ + Gradle tends to print error messages twice, messing up the output.
-        // Therefore, only return the real error message once (yes, this could backfire, but we'll
-        // handle that when it comes)
-        private var bigMessageRetrieved = false
-        override val message: String?
-            get() {
-                println("big message retrieved: $bigMessageRetrieved")
-                if (!bigMessageRetrieved || !suppressDuplicateMessages) {
-                    val message = super.message
-                    if (message?.contains("\n") == true) {
-                        bigMessageRetrieved = true
-                    }
-                    return message
-                }
-                return "[duplicate message suppressed]"
-            }
+        // IntelliJ + Gradle tends to print first the toString, and then the stackTrace, which
+        // includes the full message again.  This makes debugging harder.  But we might want
+        // to reconsider this if there are ways we want to run these tests that rely on toString
+        // alone.
+        override fun toString(): String {
+            val firstLine = message?.lineSequence()?.firstOrNull() ?: ""
+            return "${javaClass.name}: $firstLine"
+        }
 
         override fun getLocalizedMessage(): String? {
             return super.message ?: super.getLocalizedMessage()
@@ -152,7 +139,6 @@ class Checkmark {
         }
 
         private var messageAssembler: MessageAssembler = StringMessageAssembler
-        var suppressDuplicateMessages = true
     }
 }
 
